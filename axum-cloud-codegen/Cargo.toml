@@ -1,0 +1,26 @@
+[package]
+name = "axum-cloud-codegen"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "Procedural macros for Axum Cloud."
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+i18n = ["dep:rust-i18n-support", "dep:syn"]
+
+[dependencies]
+proc-macro2 = "1.0.108"
+quote = "1.0.47"
+rust-i18n-support = { version = "4.2.4", features = ["codegen"], optional = true }
+syn = { version = "3.0.10", optional = true }
+
+[lib]
+proc-macro = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

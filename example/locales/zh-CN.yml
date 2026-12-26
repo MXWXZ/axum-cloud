@@ -1,0 +1,5 @@
+hello: 你好
+messages:
+  greet: "你好，%{name}！"
+response:
+  ok: "成功"

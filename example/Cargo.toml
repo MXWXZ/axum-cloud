@@ -1,0 +1,22 @@
+[package]
+name = "axum-cloud-example"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+axum-cloud = { path = "../axum-cloud", features = ["rustls"] }
+serde = { version = "1.0.230", features = ["derive"] }
+tower-http = { version = "0.7.1", features = [
+    "compression-br",
+    "compression-deflate",
+    "compression-gzip",
+] }
+
+[build-dependencies]
+axum-cloud = { path = "../axum-cloud", default-features = false, features = [
+    "response-build",
+] }

@@ -1,0 +1,5 @@
+hello: Hello
+messages:
+  greet: "Hello, %{name}!"
+response:
+  ok: "OK"
