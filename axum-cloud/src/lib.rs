@@ -19,7 +19,7 @@
 //!   propagates it through request/response headers; re-exports `tower-http`.
 //! - `response` — uniform `Response` types; `response-json`
 //!   (default) adds `JsonResponse` with automatic i18n message
-//!   translation; `response-build` generates response enums from YAML files in build.rs.
+//!   translation; `response-build` (default) generates response enums from YAML files in build.rs.
 //! - `config-yaml` (default; `config-json` / `config-toml` optional) — re-exports the
 //!   `config` crate and stores `config::Config` in `GlobalState`.
 //! - `csrf` (default, enables `router`) — double-submit CSRF middleware and the

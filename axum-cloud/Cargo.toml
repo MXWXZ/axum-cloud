@@ -27,6 +27,7 @@ default = [
     "request",
     "traceid",
     "response-json",
+    "response-build",
     "csrf",
     "security",
     "session",

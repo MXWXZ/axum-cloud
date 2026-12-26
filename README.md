@@ -42,7 +42,7 @@ axum-cloud = { version = "0.1", default-features = false, features = [
 | [session](#session) | yes | Sessions on `tower-sessions`, stored in `memorydb` |
 | [response](#response) | via `response-json` | Uniform `Response` type |
 | `response-json` | yes | JSON response `JsonResponse` (enables `response`) |
-| `response-build` | no | Generates response enums from YAML in `build.rs` |
+| `response-build` | yes | Generates response enums from YAML in `build.rs` |
 | `serde` | yes | Enables serde for `Locale`, `request::Extension`, etc. |
 | [macros](#macros) | yes | `#[axum_cloud::main]` attribute macro on the re-exported Tokio runtime |
 | [utils](#utils) | yes | Uniqueness/default checks, random strings, `restart` |

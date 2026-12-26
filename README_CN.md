@@ -42,7 +42,7 @@ axum-cloud = { version = "0.1", default-features = false, features = [
 | [session](#session) | 是 | 基于 `tower-sessions` 的会话，存储走 `memorydb` |
 | [response](#response) | 随 `response-json` | 统一 `Response` 类型 |
 | `response-json` | 是 | JSON 响应 `JsonResponse`（自动启用 `response`） |
-| `response-build` | 否 | 在 `build.rs` 中把 YAML 生成为响应枚举 |
+| `response-build` | 是 | 在 `build.rs` 中把 YAML 生成为响应枚举 |
 | `serde` | 是 | 为 `Locale`、`request::Extension` 等启用 serde |
 | [macros](#macros) | 是 | `#[axum_cloud::main]` 属性宏（基于重新导出的 Tokio runtime） |
 | [utils](#utils) | 是 | 唯一性/默认值判断、随机字符串、`restart` |
