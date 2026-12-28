@@ -1,3 +1,7 @@
+# 0.1.3
+## New
+1. `state::App::with_ctrl_c(true)` enables Ctrl-C handling in `Server::start`: the first Ctrl-C stops gracefully and a second one forces an immediate stop.
+
 # 0.1.2
 ## Changes
 1. The default console logger no longer filters event or span fields; all fields are rendered.
