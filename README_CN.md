@@ -511,8 +511,8 @@ JsonResponse::new(GeneralResponse::Ok).json(data)
 
 - 2xx 成功响应 body 为 `{"code": ..., "message": ..., "data": ...}`（`204` 无 body、无 JSON 头）
 - 非 2xx 响应忽略 `code`/`data`，body 为纯文本 message（空 message 则为空 body、无 Content-Type）
-- handler 可以返回 `RspResult<T>`；`ResponseError` 可以包装任意标准错误，并始终返回**不透明**的 500（不会向客户端泄漏错误详情）
-- `builder` 回调里插入非法响应头（包括非法的 `Location`）会转为不透明 500，不会 panic
+- handler 可以返回 `RspResult<T>`；`ResponseError` 可以包装任意标准错误，返回 500，body 为错误 `Display` 输出的纯文本
+- `builder` 回调里插入非法响应头（包括非法的 `Location`）会返回 500，body 为 `invalid response header` 纯文本，不会 panic；`Response::file` 非法文件名同理返回 500 纯文本 `invalid file name`
 - message 自动翻译仅在 2xx 成功响应生效；也可以在 handler 中显式调用 `i18n_message_with(&locale, lang)`
 
 ### response-build

@@ -21,8 +21,8 @@ pub type RspResult<T> = Result<T, ResponseError>;
 
 /// Error type for handlers returning [`RspResult`].
 ///
-/// Wraps any standard error; the HTTP response is always an opaque 500 without
-/// leaking the error details to the client.
+/// Wraps any standard error; the HTTP response is a 500 whose plain-text body is the
+/// error's [`Display`] output.
 #[derive(Debug)]
 pub struct ResponseError(Box<dyn std::error::Error + Send + Sync>);
 
@@ -34,7 +34,7 @@ impl Display for ResponseError {
 
 impl IntoResponse for ResponseError {
     fn into_response(self) -> AxumResponse {
-        internal_error()
+        internal_error(self.0.to_string())
     }
 }
 
@@ -84,7 +84,8 @@ where
 /// Mutable response headers passed to [`ResponseBuilderFn`] callbacks.
 ///
 /// Invalid header names or values are not inserted; instead the final response becomes
-/// an opaque 500 so an untrusted header (e.g. a `Location`) cannot panic the handler.
+/// a 500 with a plain-text error message, so an untrusted header (e.g. a `Location`)
+/// cannot panic the handler.
 pub struct ResponseBuilder {
     headers: HeaderMap,
     failed: bool,
@@ -126,9 +127,19 @@ impl ResponseBuilder {
 /// See [`Response::builder`].
 pub type ResponseBuilderFn = Box<dyn Fn(&mut ResponseBuilder) + Send + Sync>;
 
-/// Build an opaque empty 500 response.
-fn internal_error() -> AxumResponse {
-    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+/// Build a 500 response with `message` as its plain-text body.
+fn internal_error(message: impl Into<String>) -> AxumResponse {
+    let message = message.into();
+    let has_message = !message.is_empty();
+    let mut response = AxumResponse::new(Body::from(message));
+    *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+    if has_message {
+        response.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("text/plain; charset=utf-8"),
+        );
+    }
+    response
 }
 
 /// Uniform response type with business code/message/data and i18n support.
@@ -257,14 +268,15 @@ impl<T> Response<T> {
     /// Build a file-download response: `data` is sent as an attachment named `name`
     /// (`application/octet-stream`).
     ///
-    /// Invalid file names (e.g. containing control characters) produce an opaque 500.
+    /// Invalid file names (e.g. containing control characters) produce a 500 with a
+    /// plain-text error message.
     pub fn file(name: String, data: Vec<u8>) -> AxumResponse {
         // Quote-string escaping for the `filename` parameter; control characters are
         // rejected below by `HeaderValue::from_bytes`.
         let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
         let disposition = format!("attachment; filename=\"{escaped}\"");
         let Ok(disposition) = HeaderValue::from_bytes(disposition.as_bytes()) else {
-            return internal_error();
+            return internal_error("invalid file name");
         };
 
         let mut response = AxumResponse::new(Body::from(data));
@@ -361,7 +373,7 @@ impl IntoResponse for JsonResponse {
             callback(&mut builder);
         }
         if builder.is_failed() {
-            return internal_error();
+            return internal_error("invalid response header");
         }
 
         let mut response = AxumResponse::new(Body::from(body));
@@ -588,27 +600,44 @@ mod tests {
         let rsp = Response::<()>::file("bad\r\nname".to_owned(), vec![1]);
 
         assert_eq!(rsp.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        assert!(
+        assert_eq!(
+            rsp.headers()
+                .get(header::CONTENT_TYPE)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "text/plain; charset=utf-8"
+        );
+        assert_eq!(
             to_bytes(rsp.into_body(), usize::MAX)
                 .await
                 .unwrap()
-                .is_empty()
+                .as_ref(),
+            b"invalid file name"
         );
     }
 
     #[tokio::test]
-    async fn response_error_renders_opaque_500() {
+    async fn response_error_returns_plain_message() {
         let e = ResponseError::from(io::Error::other("secret details"));
         assert_eq!(e.to_string(), "secret details");
 
         let rsp = service_response(e.into_response());
         assert_eq!(rsp.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        // Error details are not leaked to the client.
-        assert!(
+        assert_eq!(
+            rsp.headers()
+                .get(header::CONTENT_TYPE)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "text/plain; charset=utf-8"
+        );
+        assert_eq!(
             to_bytes(rsp.into_body(), usize::MAX)
                 .await
                 .unwrap()
-                .is_empty()
+                .as_ref(),
+            b"secret details"
         );
     }
 
@@ -695,16 +724,23 @@ mod tests {
     /// An invalid header inserted by a builder callback (e.g. an untrusted
     /// `Location`) must produce an error response instead of panicking.
     #[cfg(feature = "response-json")]
-    #[test]
-    fn invalid_builder_header_does_not_panic() {
+    #[tokio::test]
+    async fn invalid_builder_header_does_not_panic() {
         let rsp = JsonResponse::created(TestCode, "bad\r\nX-Injected: 1").into_response();
         assert_eq!(rsp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            to_bytes(rsp.into_body(), usize::MAX)
+                .await
+                .unwrap()
+                .as_ref(),
+            b"invalid response header"
+        );
     }
 
     /// The same applies to error responses, which also build a body.
     #[cfg(feature = "response-json")]
-    #[test]
-    fn invalid_builder_header_on_error_response_does_not_panic() {
+    #[tokio::test]
+    async fn invalid_builder_header_on_error_response_does_not_panic() {
         let rsp = JsonResponse::new_code(StatusCode::BAD_REQUEST)
             .message("bad")
             .builder(|b| {
@@ -712,6 +748,13 @@ mod tests {
             })
             .into_response();
         assert_eq!(rsp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            to_bytes(rsp.into_body(), usize::MAX)
+                .await
+                .unwrap()
+                .as_ref(),
+            b"invalid response header"
+        );
     }
 
     #[cfg(feature = "i18n")]

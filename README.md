@@ -511,8 +511,8 @@ JsonResponse::new(GeneralResponse::Ok).json(data)
 
 - 2xx success body: `{"code": ..., "message": ..., "data": ...}` (`204` has no body and no JSON headers)
 - Non-2xx responses ignore `code`/`data` and send the plain-text message (empty message → empty body, no Content-Type)
-- Handlers can return `RspResult<T>`; `ResponseError` wraps arbitrary standard errors and always returns an **opaque** 500 (never leaking error details to the client)
-- Invalid headers inserted by `builder` callbacks (including invalid `Location`) become an opaque 500 instead of panicking
+- Handlers can return `RspResult<T>`; `ResponseError` wraps arbitrary standard errors and returns a 500 whose plain-text body is the error's `Display` output
+- Invalid headers inserted by `builder` callbacks (including invalid `Location`) return a 500 with the plain-text body `invalid response header` instead of panicking; an invalid `Response::file` name likewise returns a 500 with `invalid file name`
 - Automatic message translation only applies to 2xx success responses; `i18n_message_with(&locale, lang)` is available for explicit translation
 
 ### response-build
