@@ -124,7 +124,7 @@ server.start().await?;                          // blocks until state.server.sto
 ```
 
 - `App::layer(...)` attaches more Tower layers; `App::router()` / `App::into_router()` return the underlying router and `App::state()` returns the shared state
-- `App::with_ctrl_c(true)` enables Ctrl-C handling (off by default): the first Ctrl-C requests a graceful stop (`stop(true)`), and a second Ctrl-C during shutdown forces an immediate stop (`stop(false)`)
+- `App::with_ctrl_c(true)` enables termination signal handling (off by default): the first Ctrl-C (and `SIGTERM` on Unix) requests a graceful stop (`stop(true)`), and a second signal during shutdown forces an immediate stop (`stop(false)`)
 - `Server::local_addr()` returns the bound address (useful for logging or tests)
 - The peer address is exposed automatically through axum's `ConnectInfo<SocketAddr>` for `request::Middleware`
 - See [rustls](#rustls) for TLS

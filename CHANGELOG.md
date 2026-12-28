@@ -1,3 +1,7 @@
+# 0.1.4
+## Changes
+1. `state::App::with_ctrl_c(true)` now also handles `SIGTERM` on Unix in addition to Ctrl-C: the first signal stops gracefully and a second one forces an immediate stop.
+
 # 0.1.3
 ## New
 1. `state::App::with_ctrl_c(true)` enables Ctrl-C handling in `Server::start`: the first Ctrl-C stops gracefully and a second one forces an immediate stop.
