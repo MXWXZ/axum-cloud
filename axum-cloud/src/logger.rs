@@ -474,9 +474,7 @@ where
         out.push_str(&visitor.message);
 
         for (k, v) in &visitor.fields {
-            if !k.starts_with("log.") {
-                out.push_str(&self.paint(&format!(" field.{k}={v}"), 90));
-            }
+            out.push_str(&self.paint(&format!(" field.{k}={v}"), 90));
         }
 
         if let Some(span) = ctx.lookup_current() {
@@ -563,15 +561,7 @@ impl<'a> FormatFields<'a> for SpanFields {
         {
             let mut visitor = FieldsVisitor {
                 on_field: |name: &str, rendered: String| {
-                    let hidden = name == "name"
-                        || name.starts_with("log.")
-                        || name.starts_with("otel.")
-                        || (name.starts_with("http.")
-                            && name != "http.method"
-                            && name != "http.target");
-                    if !hidden {
-                        out.push_str(&format!(" span.{name}={}", escape_control(&rendered)));
-                    }
+                    out.push_str(&format!(" span.{name}={}", escape_control(&rendered)));
                 },
             };
             fields.record(&mut visitor);
@@ -628,7 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn console_formatter_renders_fields_and_filters_span_internals() {
+    fn console_formatter_renders_all_fields() {
         let buf = SharedBuf::default();
         let subscriber = console_subscriber(
             &buf,
@@ -649,7 +639,7 @@ mod tests {
                 custom = "v"
             );
             let _entered = span.enter();
-            tracing::info!(visible = 1, "hello");
+            tracing::info!(visible = 1, log.kind = "x", "hello");
         });
 
         let text = buf.text();
@@ -657,12 +647,12 @@ mod tests {
         assert!(text.contains("logger.rs:"));
         assert!(text.contains("hello"));
         assert!(text.contains("field.visible=1"));
+        assert!(text.contains("field.log.kind=\"x\""));
         assert!(text.contains("span.http.method=\"GET\""));
         assert!(text.contains("span.http.target=\"/\""));
+        assert!(text.contains("span.http.status_code=200"));
+        assert!(text.contains("span.otel.trace_id=\"id\""));
         assert!(text.contains("span.custom=\"v\""));
-        assert!(!text.contains("http.status_code"));
-        assert!(!text.contains("otel.trace_id"));
-        assert!(!text.contains("span.name="));
     }
 
     #[test]
