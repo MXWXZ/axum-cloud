@@ -124,6 +124,7 @@ server.start().await?;                          // 阻塞直到 state.server.sto
 ```
 
 - `App::layer(...)` 可继续追加 Tower layer，`App::router()` / `App::into_router()` 可取回底层 router，`App::state()` 返回共享 state
+- `App::with_ctrl_c(true)` 开启 Ctrl-C 处理（默认关闭）：第一次 Ctrl-C 触发优雅停机（`stop(true)`），停机过程中再次 Ctrl-C 触发强制停止（`stop(false)`）
 - `Server::local_addr()` 返回实际监听地址（便于自行记录日志或测试）
 - 请求对端地址自动通过 `ConnectInfo<SocketAddr>` 提供给 `request::Middleware`
 - TLS 见 [rustls](#rustls)

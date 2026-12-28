@@ -242,7 +242,8 @@ async fn main() {
         .session_config(|layer| layer.with_secure(false))
         .apply(router)
         .layer(SecurityHeader::default().build())
-        .layer(CompressionLayer::new());
+        .layer(CompressionLayer::new())
+        .with_ctrl_c(true);
 
     let server = app.bind("127.0.0.1:3000").await.unwrap();
     info!("listening on http://{}", server.local_addr().unwrap());

@@ -245,12 +245,28 @@ async fn wait_for_force(signal: &mut watch::Receiver<Option<StopSignal>>) {
 pub struct App {
     router: axum::Router,
     state: Arc<GlobalState>,
+    ctrl_c: bool,
 }
 
 impl App {
     /// Create an app from a router and its shared state.
     pub fn new(router: axum::Router, state: Arc<GlobalState>) -> Self {
-        Self { router, state }
+        Self {
+            router,
+            state,
+            ctrl_c: false,
+        }
+    }
+
+    /// Enable or disable handling Ctrl-C in [`Server::start`] (disabled by default).
+    ///
+    /// When enabled, the first Ctrl-C requests a graceful stop via
+    /// [`ServerHandle::stop`]`(true)`, letting in-flight requests finish; a second
+    /// Ctrl-C while shutdown is in progress forces an immediate stop via
+    /// [`ServerHandle::stop`]`(false)`.
+    pub fn with_ctrl_c(mut self, enabled: bool) -> Self {
+        self.ctrl_c = enabled;
+        self
     }
 
     /// Apply a Tower layer to the router, mirroring [`axum::Router::layer`].
@@ -265,6 +281,7 @@ impl App {
         Self {
             router: self.router.layer(layer),
             state: self.state,
+            ctrl_c: self.ctrl_c,
         }
     }
 
@@ -296,6 +313,7 @@ impl App {
     pub fn serve(self, listener: tokio::net::TcpListener) -> Server {
         Server {
             state: self.state,
+            ctrl_c: self.ctrl_c,
             transport: ServerTransport::Http {
                 listener,
                 router: self.router,
@@ -324,6 +342,7 @@ impl App {
         let server = axum_server::from_tcp_rustls(listener, config)?;
         Ok(Server {
             state: self.state,
+            ctrl_c: self.ctrl_c,
             transport: ServerTransport::Https {
                 addr: local_addr,
                 server: Box::new(server),
@@ -354,6 +373,7 @@ impl Service<Request> for App {
 /// `rustls` feature) or [`App::serve`].
 pub struct Server {
     state: Arc<GlobalState>,
+    ctrl_c: bool,
     transport: ServerTransport,
 }
 
@@ -383,13 +403,21 @@ impl Server {
     /// Run the server until [`ServerHandle::stop`] is called.
     ///
     /// The peer address is exposed through axum's `ConnectInfo<SocketAddr>`, and
-    /// stop signals from [`ServerHandle::stop`] trigger graceful shutdown.
+    /// stop signals from [`ServerHandle::stop`] trigger graceful shutdown. With
+    /// [`App::with_ctrl_c`] enabled, Ctrl-C triggers the same stop signals: the first
+    /// Ctrl-C stops gracefully and a second one forces an immediate stop.
     ///
     /// # Errors
     ///
     /// Returns any error produced by `axum::serve` (or `axum_server` for TLS).
     pub async fn start(self) -> io::Result<()> {
-        match self.transport {
+        let ctrl_c_task = if self.ctrl_c {
+            let state = self.state.clone();
+            Some(tokio::spawn(handle_ctrl_c(state)))
+        } else {
+            None
+        };
+        let result = match self.transport {
             ServerTransport::Http { listener, router } => {
                 let server = axum::serve(
                     listener,
@@ -414,7 +442,27 @@ impl Server {
                 shutdown_task.abort();
                 result
             }
+        };
+        if let Some(task) = ctrl_c_task {
+            task.abort();
         }
+        result
+    }
+}
+
+/// Wait for Ctrl-C signals: the first requests a graceful stop, the second forces one.
+async fn handle_ctrl_c(state: Arc<GlobalState>) {
+    let mut stopping = false;
+    loop {
+        if tokio::signal::ctrl_c().await.is_err() {
+            return;
+        }
+        if stopping {
+            state.server.stop(false);
+            return;
+        }
+        stopping = true;
+        state.server.stop(true);
     }
 }
 
@@ -569,5 +617,19 @@ mod tests {
         task.await.unwrap().unwrap();
         assert!(!*state.server.running.read());
         assert!(state.server.stop_time.read().is_some());
+    }
+
+    #[tokio::test]
+    async fn app_ctrl_c_is_disabled_by_default_and_propagates() {
+        let state = GlobalState::default().build();
+        let router = axum::Router::new();
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server = App::new(router.clone(), state.clone()).serve(listener);
+        assert!(!server.ctrl_c);
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server = App::new(router, state).with_ctrl_c(true).serve(listener);
+        assert!(server.ctrl_c);
     }
 }
